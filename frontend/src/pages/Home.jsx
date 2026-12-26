@@ -33,6 +33,7 @@ const Home = () => {
   const [allVenues, setAllVenues] = useState([]);
   const [venues, setVenues] = useState([]);          // what dropdown shows
   const [activeVenue, setActiveVenue] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
 
   // Near-my-location venue filter state
   const [nearbyVenueMode, setNearbyVenueMode] = useState(false);
@@ -54,12 +55,18 @@ const Home = () => {
 
   useEffect(() => {
     fetchEvents();
-  }, [activeCategory, activeVenue]);
+  }, [activeCategory, activeVenue, nearbyVenueMode, venues]);
 
-  const fetchEvents = async (query = '') => {
+  const fetchEvents = async (query, loc) => {
     setLoading(true);
     try {
-      const data = await api.searchEvents(query || search, activeCategory, activeVenue);
+      const searchTitle = query !== undefined ? query : search;
+      const searchLocation = loc !== undefined ? loc : locationFilter;
+      let data = await api.searchEvents(searchTitle, activeCategory, activeVenue, searchLocation);
+      if (nearbyVenueMode && !activeVenue) {
+        const nearbyIds = new Set(venues.map(v => v.id));
+        data = (data || []).filter(ev => ev.venueId && nearbyIds.has(ev.venueId));
+      }
       setEvents(data || []);
     } catch (error) {
       console.error('Failed to fetch events:', error);
@@ -277,14 +284,61 @@ const Home = () => {
         ))}
       </div>
 
-      {/* Venue Filter */}
-      {(allVenues.length > 0) && (
-        <div style={{ marginBottom: '2rem' }}>
+      {/* Venue & Location Filter */}
+      <div style={{ marginBottom: '2rem' }}>
 
-          {/* Row 1: Near Me toggle + dropdown + clear */}
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        {/* Row 1: Location text input + Near Me toggle + venue dropdown + clear */}
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
 
-            {/* Near My Location toggle button */}
+          {/* Location / City text filter */}
+          <form
+            onSubmit={(e) => { e.preventDefault(); fetchEvents(); }}
+            style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+          >
+            <div style={{ position: 'relative' }}>
+              <MapPin
+                size={15}
+                style={{
+                  position: 'absolute', left: '0.8rem', top: '50%', transform: 'translateY(-50%)',
+                  color: locationFilter ? 'var(--primary-color)' : 'var(--text-muted)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <input
+                id="location-filter-input"
+                type="text"
+                placeholder="Filter by city / location..."
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                style={{
+                  paddingLeft: '2.1rem', paddingRight: '0.9rem',
+                  paddingTop: '0.42rem', paddingBottom: '0.42rem',
+                  borderRadius: '999px', fontSize: '0.875rem', width: '210px',
+                }}
+              />
+            </div>
+            <button type="submit" className="btn btn-outline" style={{ padding: '0.4rem 0.9rem', borderRadius: '999px', fontSize: '0.82rem' }}>
+              Filter
+            </button>
+            {locationFilter && (
+              <button
+                type="button"
+                onClick={() => { setLocationFilter(''); fetchEvents(search, ''); }}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.2rem',
+                  padding: '0.35rem 0.7rem', borderRadius: '999px',
+                  border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.1)',
+                  color: '#ef4444', fontSize: '0.78rem', cursor: 'pointer',
+                }}
+              >
+                <X size={12} />
+              </button>
+            )}
+          </form>
+
+          {allVenues.length > 0 && (
+            <>
+              {/* Near My Location toggle button */}
             <button
               id="venue-near-me-btn"
               onClick={handleNearbyVenueToggle}
@@ -369,6 +423,8 @@ const Home = () => {
                 <X size={12} /> Clear Venue
               </button>
             )}
+            </>
+          )}
           </div>
 
           {/* Row 2: Radius slider (shown only in nearby mode) */}
@@ -412,7 +468,6 @@ const Home = () => {
             </p>
           )}
         </div>
-      )}
 
       {/* Events Grid */}
 

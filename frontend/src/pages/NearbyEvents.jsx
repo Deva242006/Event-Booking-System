@@ -24,6 +24,8 @@ const NearbyEvents = () => {
   const [error, setError] = useState('');
   const [radiusKm, setRadiusKm] = useState(10);
   const [userCoords, setUserCoords] = useState(null);
+  const [manualLat, setManualLat] = useState('');
+  const [manualLng, setManualLng] = useState('');
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [mapReady, setMapReady] = useState(false);
 
@@ -54,6 +56,18 @@ const NearbyEvents = () => {
         setLoading(false);
       }
     );
+  };
+
+  const handleManualCoordsSubmit = (e) => {
+    e.preventDefault();
+    const lat = parseFloat(manualLat);
+    const lng = parseFloat(manualLng);
+    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setError('Please enter valid latitude (-90 to 90) and longitude (-180 to 180).');
+      return;
+    }
+    setError('');
+    setUserCoords({ lat, lng });
   };
 
   // Load Leaflet dynamically (no npm install needed)
@@ -216,23 +230,45 @@ const NearbyEvents = () => {
         </p>
       </div>
 
-      {/* Radius Slider */}
+      {/* Radius Slider + Manual Coordinates */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem',
+        display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '1.5rem',
         padding: '0.85rem 1.25rem', background: 'var(--surface-color)',
         borderRadius: '0.75rem', border: '1px solid var(--border-color)',
       }}>
-        <Sliders size={18} style={{ color: 'var(--primary-color)', flexShrink: 0 }} />
-        <label style={{ fontSize: '0.875rem', color: 'var(--text-muted)', flexShrink: 0 }}>
-          Radius: <strong style={{ color: 'var(--text-main)' }}>{radiusKm} km</strong>
-        </label>
-        <input
-          id="radius-slider"
-          type="range" min="1" max="100" value={radiusKm}
-          onChange={e => setRadiusKm(Number(e.target.value))}
-          style={{ flexGrow: 1, accentColor: 'var(--primary-color)', cursor: 'pointer' }}
-        />
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', flexShrink: 0 }}>1–100 km</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <Sliders size={18} style={{ color: 'var(--primary-color)', flexShrink: 0 }} />
+          <label style={{ fontSize: '0.875rem', color: 'var(--text-muted)', flexShrink: 0 }}>
+            Radius: <strong style={{ color: 'var(--text-main)' }}>{radiusKm} km</strong>
+          </label>
+          <input
+            id="radius-slider"
+            type="range" min="1" max="100" value={radiusKm}
+            onChange={e => setRadiusKm(Number(e.target.value))}
+            style={{ flexGrow: 1, accentColor: 'var(--primary-color)', cursor: 'pointer' }}
+          />
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', flexShrink: 0 }}>1–100 km</span>
+        </div>
+
+        <form onSubmit={handleManualCoordsSubmit} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem' }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Or enter coordinates:</span>
+          <input
+            type="number" step="any" placeholder="Latitude (e.g. 13.0827)"
+            value={manualLat} onChange={e => setManualLat(e.target.value)}
+            style={{ width: '170px', padding: '0.35rem 0.65rem', fontSize: '0.85rem' }}
+          />
+          <input
+            type="number" step="any" placeholder="Longitude (e.g. 80.2707)"
+            value={manualLng} onChange={e => setManualLng(e.target.value)}
+            style={{ width: '170px', padding: '0.35rem 0.65rem', fontSize: '0.85rem' }}
+          />
+          <button type="submit" className="btn btn-outline" style={{ padding: '0.35rem 0.85rem', fontSize: '0.85rem' }}>
+            Search Location
+          </button>
+          <button type="button" onClick={requestLocation} className="btn btn-primary" style={{ padding: '0.35rem 0.85rem', fontSize: '0.85rem' }}>
+            Use GPS
+          </button>
+        </form>
       </div>
 
       {error && (

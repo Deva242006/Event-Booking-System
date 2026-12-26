@@ -44,14 +44,15 @@ public class EventController {
     }
 
     /**
-     * Enhanced search — supports ?title= and/or ?category=
+     * Enhanced search — supports ?title=, ?category=, ?venueId=, and/or ?location=
      */
     @GetMapping("/search")
     public List<Event> searchEvents(
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String category,
-            @RequestParam(required = false) String venueId) {
-        return eventService.searchEvents(title, category, venueId);
+            @RequestParam(required = false) String venueId,
+            @RequestParam(required = false) String location) {
+        return eventService.searchEvents(title, category, venueId, location);
     }
 
     /**

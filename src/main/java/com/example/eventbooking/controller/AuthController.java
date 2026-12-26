@@ -38,9 +38,10 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> authenticateUser(@RequestBody AuthRequest loginRequest) {
+        String email = loginRequest.getEmail() != null ? loginRequest.getEmail().trim().toLowerCase() : "";
 
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(loginRequest.getEmail(), loginRequest.getPassword()));
+                new UsernamePasswordAuthenticationToken(email, loginRequest.getPassword()));
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
         String jwt = jwtUtils.generateJwtToken(authentication);
@@ -58,13 +59,20 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@RequestBody RegisterRequest signUpRequest) {
-        if (userRepository.existsByEmail(signUpRequest.getEmail())) {
+        String email = signUpRequest.getEmail() != null ? signUpRequest.getEmail().trim().toLowerCase() : "";
+        String name = signUpRequest.getName() != null ? signUpRequest.getName().trim() : "";
+
+        if (name.isEmpty() || email.isEmpty() || signUpRequest.getPassword() == null || signUpRequest.getPassword().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Error: Name, email, and password are required!"));
+        }
+
+        if (userRepository.existsByEmail(email)) {
             return ResponseEntity.badRequest().body(Map.of("message", "Error: Email is already in use!"));
         }
 
         User user = new User();
-        user.setName(signUpRequest.getName());
-        user.setEmail(signUpRequest.getEmail());
+        user.setName(name);
+        user.setEmail(email);
         user.setPassword(encoder.encode(signUpRequest.getPassword()));
 
         if (signUpRequest.getRole() != null) {

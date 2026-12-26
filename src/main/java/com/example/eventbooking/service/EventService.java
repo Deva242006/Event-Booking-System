@@ -4,8 +4,10 @@ import com.example.eventbooking.dto.ReviewRequest;
 import com.example.eventbooking.model.Event;
 import com.example.eventbooking.model.Review;
 import com.example.eventbooking.model.User;
+import com.example.eventbooking.model.Venue;
 import com.example.eventbooking.repository.EventRepository;
 import com.example.eventbooking.repository.UserRepository;
+import com.example.eventbooking.repository.VenueRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,9 @@ public class EventService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private VenueRepository venueRepository;
 
     public Event createEvent(Event event) {
         if (event.getReviews() == null) event.setReviews(new ArrayList<>());
@@ -54,32 +59,50 @@ public class EventService {
     }
 
     /**
-     * Enhanced search: filter by title, category, and/or venueId.
+     * Enhanced search: filter by title, category, venueId, and/or location.
      */
     public List<Event> searchEvents(String title, String category, String venueId) {
-        boolean hasTitle    = title   != null && !title.trim().isEmpty();
+        return searchEvents(title, category, venueId, null);
+    }
+
+    public List<Event> searchEvents(String title, String category, String venueId, String location) {
+        boolean hasTitle    = title    != null && !title.trim().isEmpty();
         boolean hasCategory = category != null && !category.trim().isEmpty() && !category.equalsIgnoreCase("All");
         boolean hasVenue    = venueId  != null && !venueId.trim().isEmpty();
+        boolean hasLocation = location != null && !location.trim().isEmpty();
 
         // Start with the broadest candidate set, then narrow down
         List<Event> results;
         if (hasTitle && hasCategory) {
-            results = eventRepository.findByTitleContainingIgnoreCaseAndCategory(title, category);
+            results = eventRepository.findByTitleContainingIgnoreCaseAndCategory(title.trim(), category.trim());
         } else if (hasTitle) {
-            results = eventRepository.findByTitleContainingIgnoreCase(title);
+            results = eventRepository.findByTitleContainingIgnoreCase(title.trim());
         } else if (hasCategory) {
-            results = eventRepository.findByCategory(category);
+            results = eventRepository.findByCategory(category.trim());
         } else if (hasVenue) {
-            results = eventRepository.findByVenueId(venueId);
+            results = eventRepository.findByVenueId(venueId.trim());
         } else {
             results = eventRepository.findAll();
         }
 
         // Apply venue filter on top if we already filtered by title/category
         if (hasVenue && (hasTitle || hasCategory)) {
-            final String fv = venueId;
+            final String fv = venueId.trim();
             results = results.stream()
                     .filter(e -> fv.equals(e.getVenueId()))
+                    .collect(Collectors.toList());
+        }
+
+        // Apply location filter by matching venues whose location or name contains the query
+        if (hasLocation) {
+            String loc = location.trim();
+            java.util.Set<String> matchingVenueIds = venueRepository
+                    .findByLocationContainingIgnoreCaseOrNameContainingIgnoreCase(loc, loc)
+                    .stream()
+                    .map(Venue::getId)
+                    .collect(Collectors.toSet());
+            results = results.stream()
+                    .filter(e -> e.getVenueId() != null && matchingVenueIds.contains(e.getVenueId()))
                     .collect(Collectors.toList());
         }
 

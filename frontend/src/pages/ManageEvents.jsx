@@ -42,6 +42,19 @@ const ManageEvents = ({ user }) => {
   const [geoLocating, setGeoLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
 
+  // Inline quick-create venue inside Event modal
+  const [showInlineVenue, setShowInlineVenue] = useState(false);
+  const [inlineVenueForm, setInlineVenueForm] = useState({
+    name: '',
+    location: '',
+    capacity: 100,
+    latitude: '',
+    longitude: '',
+  });
+  const [inlineVenueError, setInlineVenueError] = useState('');
+  const [inlineVenueSubmitting, setInlineVenueSubmitting] = useState(false);
+  const [inlineGeoLocating, setInlineGeoLocating] = useState(false);
+
   useEffect(() => {
     fetchEvents();
     fetchVenues();
@@ -89,6 +102,62 @@ const ManageEvents = ({ user }) => {
   const openCreateEvent = () => {
     resetEventForm();
     setShowEventForm(true);
+    setShowInlineVenue(false);
+    setInlineVenueError('');
+  };
+
+  const handleInlineDetectLocation = () => {
+    setInlineVenueError('');
+    if (!navigator.geolocation) {
+      setInlineVenueError('Geolocation is not supported by your browser.');
+      return;
+    }
+    setInlineGeoLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setInlineVenueForm(f => ({
+          ...f,
+          latitude: pos.coords.latitude.toFixed(6),
+          longitude: pos.coords.longitude.toFixed(6),
+        }));
+        setInlineGeoLocating(false);
+      },
+      () => {
+        setInlineVenueError('Unable to detect location. Please allow location access or enter coordinates manually.');
+        setInlineGeoLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleInlineVenueCreate = async () => {
+    setInlineVenueError('');
+    if (!inlineVenueForm.name.trim() || !inlineVenueForm.location.trim()) {
+      setInlineVenueError('Venue name and location are required.');
+      return;
+    }
+    setInlineVenueSubmitting(true);
+    try {
+      const lat = parseFloat(inlineVenueForm.latitude);
+      const lng = parseFloat(inlineVenueForm.longitude);
+      const payload = {
+        name: inlineVenueForm.name.trim(),
+        location: inlineVenueForm.location.trim(),
+        capacity: parseInt(inlineVenueForm.capacity, 10) || 100,
+        ...((!isNaN(lat) && !isNaN(lng) && inlineVenueForm.latitude !== '' && inlineVenueForm.longitude !== '')
+          ? { coordinates: [lng, lat] }
+          : {}),
+      };
+      const created = await api.createVenue(payload);
+      setVenues(prev => [...prev, created]);
+      setEventForm(f => ({ ...f, venueId: created.id }));
+      setInlineVenueForm({ name: '', location: '', capacity: 100, latitude: '', longitude: '' });
+      setShowInlineVenue(false);
+    } catch (err) {
+      setInlineVenueError(err.message || 'Failed to create venue');
+    } finally {
+      setInlineVenueSubmitting(false);
+    }
   };
 
   const openEditEvent = (event) => {
@@ -106,6 +175,8 @@ const ManageEvents = ({ user }) => {
     setEventError('');
     setEventSuccess('');
     setShowEventForm(true);
+    setShowInlineVenue(false);
+    setInlineVenueError('');
   };
 
   const handleEventSubmit = async (e) => {
@@ -326,18 +397,19 @@ const ManageEvents = ({ user }) => {
           {/* Event Form Modal */}
           {showEventForm && (
             <div style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex',
-              alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem'
+              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.65)', display: 'flex',
+              alignItems: 'flex-start', justifyContent: 'center', zIndex: 1000, padding: '1.5rem 1rem',
+              overflowY: 'auto'
             }}>
-              <div className="card" style={{ width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <div className="card" style={{ width: '100%', maxWidth: '640px', margin: 'auto', boxSizing: 'border-box', overflow: 'hidden' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                   <h3 style={{ fontSize: '1.25rem' }}>{editingEvent ? 'Edit Event' : 'Create New Event'}</h3>
-                  <button onClick={() => { setShowEventForm(false); resetEventForm(); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                  <button type="button" onClick={() => { setShowEventForm(false); resetEventForm(); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                     <X size={24} />
                   </button>
                 </div>
 
-                <form onSubmit={handleEventSubmit}>
+                <form onSubmit={handleEventSubmit} style={{ width: '100%' }}>
                   <div className="form-group">
                     <label htmlFor="event-title">Event Title</label>
                     <input id="event-title" type="text" required placeholder="e.g. Tech Conference 2026"
@@ -348,38 +420,132 @@ const ManageEvents = ({ user }) => {
                     <label htmlFor="event-desc">Description</label>
                     <textarea id="event-desc" required placeholder="Describe your event..."
                       value={eventForm.description} onChange={(e) => setEventForm(f => ({ ...f, description: e.target.value }))}
-                      style={{ width: '100%', minHeight: '100px', resize: 'vertical' }} />
+                      style={{ width: '100%', minHeight: '90px', resize: 'vertical' }} />
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                    <div className="form-group">
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                    <div className="form-group" style={{ minWidth: 0 }}>
                       <label htmlFor="event-date">Date & Time</label>
                       <input id="event-date" type="datetime-local" required
-                        value={eventForm.dateTime} onChange={(e) => setEventForm(f => ({ ...f, dateTime: e.target.value }))} />
+                        value={eventForm.dateTime} onChange={(e) => setEventForm(f => ({ ...f, dateTime: e.target.value }))}
+                        style={{ width: '100%', minWidth: 0 }} />
                     </div>
-                    <div className="form-group">
-                      <label htmlFor="event-venue">Venue</label>
-                      <select id="event-venue" value={eventForm.venueId}
-                        onChange={(e) => setEventForm(f => ({ ...f, venueId: e.target.value }))}
-                        style={{ width: '100%' }}>
-                        <option value="">-- Select Venue --</option>
-                        {venues.map(v => (
-                          <option key={v.id} value={v.id}>{v.name} ({v.location})</option>
+                    <div className="form-group" style={{ minWidth: 0 }}>
+                      <label htmlFor="event-category">Category</label>
+                      <select id="event-category" value={eventForm.category}
+                        onChange={(e) => setEventForm(f => ({ ...f, category: e.target.value }))}
+                        style={{ width: '100%', minWidth: 0 }}>
+                        <option value="">-- Select Category --</option>
+                        {['Music', 'Tech', 'Sports', 'Art', 'Food', 'Other'].map(c => (
+                          <option key={c} value={c}>{c}</option>
                         ))}
                       </select>
                     </div>
                   </div>
 
-                  <div className="form-group">
-                    <label htmlFor="event-category">Category</label>
-                    <select id="event-category" value={eventForm.category}
-                      onChange={(e) => setEventForm(f => ({ ...f, category: e.target.value }))}
-                      style={{ width: '100%' }}>
-                      <option value="">-- Select Category --</option>
-                      {['Music', 'Tech', 'Sports', 'Art', 'Food', 'Other'].map(c => (
-                        <option key={c} value={c}>{c}</option>
+                  {/* Venue Selection + Inline Create Venue */}
+                  <div className="form-group" style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <label htmlFor="event-venue" style={{ marginBottom: 0 }}>Venue</label>
+                      <button
+                        type="button"
+                        onClick={() => { setShowInlineVenue(v => !v); setInlineVenueError(''); }}
+                        style={{
+                          background: 'rgba(99,102,241,0.1)', border: '1px solid var(--primary-color)',
+                          color: 'var(--primary-color)', padding: '0.25rem 0.7rem', borderRadius: '999px',
+                          cursor: 'pointer', fontSize: '0.78rem', fontWeight: '600',
+                          display: 'flex', alignItems: 'center', gap: '0.25rem',
+                        }}
+                      >
+                        {showInlineVenue ? <><X size={13} /> Cancel New Venue</> : <><Plus size={13} /> New Venue</>}
+                      </button>
+                    </div>
+
+                    <select id="event-venue" value={eventForm.venueId}
+                      onChange={(e) => setEventForm(f => ({ ...f, venueId: e.target.value }))}
+                      style={{ width: '100%', minWidth: 0 }}>
+                      <option value="">-- Select Venue --</option>
+                      {venues.map(v => (
+                        <option key={v.id} value={v.id}>{v.name} ({v.location})</option>
                       ))}
                     </select>
+
+                    {showInlineVenue && (
+                      <div style={{
+                        marginTop: '0.75rem', padding: '1rem', borderRadius: '0.75rem',
+                        backgroundColor: 'var(--bg-color)', border: '1px solid var(--primary-color)',
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                          <span style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-main)' }}>
+                            Quick Create Venue
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleInlineDetectLocation}
+                            disabled={inlineGeoLocating}
+                            style={{
+                              display: 'flex', alignItems: 'center', gap: '0.35rem',
+                              padding: '0.25rem 0.7rem', borderRadius: '999px',
+                              border: '1px solid var(--primary-color)', background: 'rgba(99,102,241,0.1)',
+                              color: 'var(--primary-color)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer',
+                            }}
+                          >
+                            <LocateFixed size={13} />
+                            {inlineGeoLocating ? 'Detecting…' : 'Detect Location'}
+                          </button>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.65rem', marginBottom: '0.65rem' }}>
+                          <div>
+                            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Venue Name *</label>
+                            <input type="text" placeholder="e.g. City Hall" value={inlineVenueForm.name}
+                              onChange={e => setInlineVenueForm(f => ({ ...f, name: e.target.value }))}
+                              style={{ width: '100%', padding: '0.5rem', fontSize: '0.85rem' }} />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Location / City *</label>
+                            <input type="text" placeholder="e.g. Chennai" value={inlineVenueForm.location}
+                              onChange={e => setInlineVenueForm(f => ({ ...f, location: e.target.value }))}
+                              style={{ width: '100%', padding: '0.5rem', fontSize: '0.85rem' }} />
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.65rem', marginBottom: '0.75rem' }}>
+                          <div>
+                            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Capacity</label>
+                            <input type="number" min="1" value={inlineVenueForm.capacity}
+                              onChange={e => setInlineVenueForm(f => ({ ...f, capacity: e.target.value }))}
+                              style={{ width: '100%', padding: '0.5rem', fontSize: '0.85rem' }} />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Latitude</label>
+                            <input type="number" step="any" placeholder="13.0827" value={inlineVenueForm.latitude}
+                              onChange={e => setInlineVenueForm(f => ({ ...f, latitude: e.target.value }))}
+                              style={{ width: '100%', padding: '0.5rem', fontSize: '0.85rem' }} />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Longitude</label>
+                            <input type="number" step="any" placeholder="80.2707" value={inlineVenueForm.longitude}
+                              onChange={e => setInlineVenueForm(f => ({ ...f, longitude: e.target.value }))}
+                              style={{ width: '100%', padding: '0.5rem', fontSize: '0.85rem' }} />
+                          </div>
+                        </div>
+
+                        {inlineVenueError && (
+                          <div className="error-text" style={{ marginBottom: '0.6rem', fontSize: '0.8rem' }}>{inlineVenueError}</div>
+                        )}
+
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={handleInlineVenueCreate}
+                          disabled={inlineVenueSubmitting}
+                          style={{ width: '100%', padding: '0.5rem', fontSize: '0.85rem' }}
+                        >
+                          {inlineVenueSubmitting ? 'Creating Venue...' : 'Save & Select Venue'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Ticket Categories */}
@@ -394,27 +560,28 @@ const ManageEvents = ({ user }) => {
 
                     {eventForm.ticketCategories.map((cat, index) => (
                       <div key={index} style={{
-                        display: 'grid', gridTemplateColumns: '1fr 100px 100px auto', gap: '0.5rem',
+                        display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 90px 80px auto', gap: '0.5rem',
                         alignItems: 'end', marginBottom: '0.5rem', padding: '0.75rem',
-                        border: '1px solid var(--border-color)', borderRadius: '0.5rem', backgroundColor: 'var(--bg-color)'
+                        border: '1px solid var(--border-color)', borderRadius: '0.5rem', backgroundColor: 'var(--bg-color)',
+                        width: '100%', boxSizing: 'border-box',
                       }}>
-                        <div>
-                          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Name</label>
+                        <div style={{ minWidth: 0 }}>
+                          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Name</label>
                           <input type="text" required placeholder="e.g. VIP" value={cat.name}
                             onChange={(e) => updateTicketCategory(index, 'name', e.target.value)}
-                            style={{ padding: '0.5rem' }} />
+                            style={{ width: '100%', minWidth: 0, padding: '0.5rem' }} />
                         </div>
-                        <div>
-                          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Price ($)</label>
+                        <div style={{ minWidth: 0 }}>
+                          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Price ($)</label>
                           <input type="number" required min="0" step="0.01" value={cat.price}
                             onChange={(e) => updateTicketCategory(index, 'price', e.target.value)}
-                            style={{ padding: '0.5rem' }} />
+                            style={{ width: '100%', minWidth: 0, padding: '0.5rem' }} />
                         </div>
-                        <div>
-                          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Qty</label>
+                        <div style={{ minWidth: 0 }}>
+                          <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Qty</label>
                           <input type="number" required min="1" value={cat.totalAvailable}
                             onChange={(e) => updateTicketCategory(index, 'totalAvailable', e.target.value)}
-                            style={{ padding: '0.5rem' }} />
+                            style={{ width: '100%', minWidth: 0, padding: '0.5rem' }} />
                         </div>
                         {eventForm.ticketCategories.length > 1 && (
                           <button type="button" onClick={() => removeTicketCategory(index)}

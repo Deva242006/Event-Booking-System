@@ -49,11 +49,12 @@ export const api = {
   // ── Events ────────────────────────────────────────────────────────────────
   getEvents: () => request('/events', { method: 'GET' }),
   getUpcomingEvents: () => request('/events/upcoming', { method: 'GET' }),
-  searchEvents: (title, category, venueId) => {
+  searchEvents: (title, category, venueId, location) => {
     const params = new URLSearchParams();
     if (title) params.append('title', title);
     if (category && category !== 'All') params.append('category', category);
     if (venueId) params.append('venueId', venueId);
+    if (location) params.append('location', location);
     return request(`/events/search?${params.toString()}`, { method: 'GET' });
   },
   getEventById: (id) => request(`/events/${id}`, { method: 'GET' }),

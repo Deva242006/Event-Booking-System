@@ -530,7 +530,7 @@ const EventDetails = ({ user }) => {
         {/* ── Right: Booking Card ─────────────────────────── */}
         <div className="card" style={{ position: 'sticky', top: '5rem' }}>
           <h3 style={{ fontSize: '1.4rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem' }}>
-            Book Tickets
+            Book / Register for Event
           </h3>
 
           {isPastEvent ? (
@@ -604,7 +604,9 @@ const EventDetails = ({ user }) => {
               >
                 {!categoryData || categoryData.totalAvailable === 0
                   ? 'Sold Out'
-                  : bookingLoading ? 'Processing...' : 'Hold Seats'}
+                  : bookingLoading
+                    ? 'Processing...'
+                    : categoryData.price === 0 ? 'Register for Event' : 'Register & Hold Seats'}
               </button>
             </form>
           )}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Calendar, User, LogOut, Settings, Navigation, ShieldCheck, Menu, X } from 'lucide-react';
+import { Calendar, User, LogOut, Settings, Navigation, ShieldCheck, Menu, X, Plus } from 'lucide-react';
 
 const Navbar = ({ user, logout }) => {
   const navigate = useNavigate();
@@ -79,6 +79,9 @@ const Navbar = ({ user, logout }) => {
             <Link to="/" style={linkStyle}>Browse Events</Link>
             <Link to="/nearby" style={{ ...linkStyle }}>
               <Navigation size={15} /> Near Me
+            </Link>
+            <Link to="/manage" style={{ ...linkStyle, color: 'var(--primary-color)' }}>
+              <Plus size={15} /> Create Event
             </Link>
 
             {user ? (
@@ -169,6 +172,12 @@ const Navbar = ({ user, logout }) => {
               onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
             >
               <Navigation size={16} /> Events Near Me
+            </Link>
+            <Link to="/manage" style={{ ...mobileLinkStyle, color: 'var(--primary-color)' }}
+              onMouseEnter={e => e.currentTarget.style.background = 'rgba(99,102,241,0.1)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+            >
+              <Plus size={16} /> Create Event
             </Link>
 
             <div style={{ height: '1px', background: 'var(--border-color)', margin: '0.5rem 0' }} />
