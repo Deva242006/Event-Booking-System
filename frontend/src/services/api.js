@@ -1,5 +1,4 @@
-const API_BASE_URL = 'https://eventmanagementapplication.duckdns.org/api';
-
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const request = async (endpoint, options = {}) => {
   const token = localStorage.getItem('token');
   const headers = {
